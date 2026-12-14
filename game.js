@@ -2,7 +2,7 @@
 const canvas = document.getElementById("gameCanvas");
 const ctx = canvas.getContext("2d");
 
-const WORLD_WIDTH = 1600;
+const WORLD_WIDTH = 2700;
 
 const restPost = {
     x: 850,
@@ -60,7 +60,19 @@ const solids = [
     { x: 112, y: 193, w: 65, h: 9 },
     { x: 225, y: 158, w: 68, h: 9 },
     { x: 337, y: 194, w: 62, h: 9 },
-    { x: 413, y: 215, w: 67, h: 23 }
+    { x: 413, y: 215, w: 67, h: 23 },
+
+        // Região profunda
+    { x: 1600, y: 238, w: 400, h: 32 },
+    { x: 2000, y: 238, w: 600, h: 32 },
+
+    // Plataformas de exploração
+    { x: 1650, y: 195, w: 75, h: 9 },
+    { x: 1770, y: 165, w: 85, h: 9 },
+    { x: 1900, y: 195, w: 65, h: 9 },
+
+    // Arena da toupeira
+    { x: 2070, y: 220, w: 500, h: 50 },
 ];
 
 function reset() {
@@ -95,6 +107,16 @@ function reset() {
     score = 0;
     paused = false;
     ended = false;
+
+    moleBoss.x = 2400;
+    moleBoss.y = 172;
+    moleBoss.hp = moleBoss.maxHp;
+    moleBoss.alive = true;
+    moleBoss.activated = false;
+    moleBoss.timer = 0;
+    moleBoss.vx = 0;
+    moleBoss.attacking = false;
+    moleBoss.attackCooldown = 100;
 
     // RESETAR A HISTÓRIA E O MAPA
     deepArea = false;
@@ -201,7 +223,37 @@ function swordAttack() {
         messageUI.textContent = "Golpe da Espada Cenoura!";
     }
     
-);
+    
+    );
+
+    // Dano no boss
+if (moleBoss.alive && moleBoss.activated) {
+    const hit =
+        hitbox.x < moleBoss.x + moleBoss.w &&
+        hitbox.x + hitbox.w > moleBoss.x &&
+        hitbox.y < moleBoss.y + moleBoss.h &&
+        hitbox.y + hitbox.h > moleBoss.y;
+
+    if (hit) {
+        moleBoss.hp -= 2;
+
+        particlesAt(
+            moleBoss.x + 25,
+            moleBoss.y + 20,
+            "#ffb34f"
+        );
+
+        if (moleBoss.hp <= 0) {
+            moleBoss.hp = 0;
+            moleBoss.alive = false;
+
+            messageUI.textContent =
+                "A TOUPEIRA ANCIÃ FOI DERROTADA!";
+        }
+    }
+}
+
+updateHUD();
 }
 
 
@@ -224,7 +276,8 @@ function useSwordPower() {
         w: 24,
         h: 17,
         life: 100,
-        hitEnemies: []
+        hitEnemies: [],
+        hitBoss: false
     });
 
     messageUI.textContent = "PODER DA ESPADA CENOURA!";
@@ -263,6 +316,34 @@ function updateCarrotWaves() {
                 }
             }
         });
+
+        // A onda de energia também atinge o boss
+if (
+    moleBoss.alive &&
+    moleBoss.activated &&
+    wave.x < moleBoss.x + moleBoss.w &&
+    wave.x + wave.w > moleBoss.x &&
+    wave.y < moleBoss.y + moleBoss.h &&
+    wave.y + wave.h > moleBoss.y &&
+    !wave.hitBoss
+) {
+    moleBoss.hp -= 2;
+    wave.hitBoss = true;
+
+    particlesAt(
+        moleBoss.x + 25,
+        moleBoss.y + 20,
+        "#ff9b32"
+    );
+
+    if (moleBoss.hp <= 0) {
+        moleBoss.hp = 0;
+        moleBoss.alive = false;
+
+        messageUI.textContent =
+            "A TOUPEIRA ANCIÃ FOI DERROTADA!";
+    }
+}
     });
 
     carrotWaves = carrotWaves.filter(wave =>
@@ -389,20 +470,39 @@ function drawCarrotWaves() {
 
 
 // Plataformas
+
 function drawPlatforms() {
     solids.forEach(s => {
         const x = s.x - camera;
 
         if (x + s.w < 0 || x > W) return;
 
-        rect(x, s.y, s.w, s.h, "#55554a");
-        rect(x, s.y, s.w, 3, "#9b946e");
+        if (deepArea) {
+            // Terreno das profundezas
+            rect(x, s.y, s.w, s.h, "#493b32");
+            rect(x, s.y, s.w, 4, "#806044");
 
-        for (let k = 4; k < s.w; k += 12) {
-            rect(x + k, s.y + 5, 4, 2, "#77705b");
+            // Camadas de terra
+            rect(x, s.y + 5, s.w, 5, "#594333");
+            rect(x, s.y + 12, s.w, 4, "#382e2b");
+
+            // Pedras na superfície
+            for (let k = 8; k < s.w; k += 25) {
+                rect(x + k, s.y - 3, 8, 3, "#a17a55");
+                rect(x + k + 3, s.y + 7, 5, 3, "#76604c");
+            }
+        } else {
+            // Terreno normal
+            rect(x, s.y, s.w, s.h, "#55554a");
+            rect(x, s.y, s.w, 3, "#9b946e");
+
+            for (let k = 4; k < s.w; k += 12) {
+                rect(x + k, s.y + 5, 4, 2, "#77705b");
+            }
         }
     });
 }
+
 
 // DONA BATI
 const dialogueBox = document.getElementById("dialogue");
@@ -936,44 +1036,244 @@ function drawEndScreen() {
 }
 
 
+
 function drawDeepArea() {
     if (!deepArea) return;
 
-    // Fundo escuro
-    rect(0, 0, W, H, "#111923");
+    // Céu subterrâneo
+    const gradient = ctx.createLinearGradient(0, 0, 0, H);
+    gradient.addColorStop(0, "#101522");
+    gradient.addColorStop(1, "#202d38");
 
-    // Camadas de rocha
+    ctx.fillStyle = gradient;
+    ctx.fillRect(0, 0, W, H);
+
+    // Rochas no fundo
+    for (let i = 0; i < 22; i++) {
+        const x = ((i * 67 - camera * 0.25) % 550 + 550) % 550;
+
+        rect(x, 35 + i % 4 * 30, 30, 5, "#293b48");
+        rect(x + 7, 40 + i % 4 * 30, 17, 3, "#40505a");
+    }
+
+    // Raízes penduradas
+    for (let i = 0; i < 12; i++) {
+        const x = ((i * 53 - camera * 0.4) % 520 + 520) % 520;
+
+        rect(x, 0, 4, 30 + i % 3 * 15, "#594431");
+        rect(x - 3, 30 + i % 3 * 15, 10, 4, "#77543a");
+    }
+
+    // Cristais luminosos
+    for (let i = 0; i < 9; i++) {
+        const x = ((i * 91 - camera * 0.65) % 520 + 520) % 520;
+
+        rect(x, 190, 7, 25, "#276c91");
+        rect(x + 2, 180, 4, 13, "#73d9ed");
+        rect(x - 3, 208, 13, 5, "#3b91a5");
+    }
+
+    // Cogumelos luminosos
+    for (let i = 0; i < 7; i++) {
+        const x = ((i * 83 - camera * 0.85) % 520 + 520) % 520;
+
+        rect(x + 5, 214, 3, 13, "#a3b77b");
+        rect(x, 208, 13, 7, "#a75eaa");
+        rect(x + 3, 210, 3, 2, "#e6a9e8");
+    }
+
+    
+    // Pedras espalhadas pelo chão
     for (let i = 0; i < 18; i++) {
-        const x = ((i * 47 - camera * 0.3) % 510 + 510) % 510;
+        const x = ((i * 79 - camera * 0.9) % 550 + 550) % 550;
 
-        rect(x, 30 + i % 4 * 30, 20, 4, "#263642");
-        rect(x + 5, 34 + i % 4 * 30, 12, 3, "#344a50");
+        rect(x, 218, 9, 7, "#655343");
+        rect(x + 3, 215, 5, 4, "#927052");
     }
 
-    // Cristais azuis
-    for (let i = 0; i < 8; i++) {
-        const x = ((i * 73 - camera * 0.6) % 500 + 500) % 500;
-
-        rect(x, 195, 5, 22, "#317f96");
-        rect(x + 2, 185, 3, 12, "#75cbd1");
-        rect(x - 2, 207, 9, 5, "#4a9ca7");
-    }
-
-    // Raízes no teto
+    // Raízes saindo do chão
     for (let i = 0; i < 10; i++) {
-        const x = ((i * 57 - camera * 0.4) % 510 + 510) % 510;
+        const x = ((i * 97 - camera * 0.75) % 550 + 550) % 550;
 
-        rect(x, 0, 4, 35 + i % 3 * 15, "#554334");
-        rect(x - 3, 35 + i % 3 * 15, 10, 3, "#72543c");
+        rect(x, 222, 4, 12, "#765039");
+        rect(x - 5, 220, 8, 4, "#8d6140");
     }
 
+    // Pequenos cristais pelo caminho
+    for (let i = 0; i < 6; i++) {
+        const x = ((i * 113 - camera * 0.8) % 550 + 550) % 550;
+
+        rect(x, 211, 5, 10, "#367f9b");
+        rect(x + 1, 207, 3, 5, "#83e4ee");
+    }
+
+
+    // Nome da região
     drawText(
         "PROFUNDEZAS ESQUECIDAS",
-        150 - camera * 0.05,
+        145,
         35,
         "#8ed5d8"
     );
+
+    // Identificação da arena
+    if (camera > 1700) {
+        drawText("TERRITORIO DA TOUPEIRA", 145, 55, "#e7b57b");
+    }
 }
+
+// BOSS Topeira
+const moleBoss = {
+    x: 2400,
+    y: 172,
+    w: 56,
+    h: 48,
+
+    hp: 20,
+    maxHp: 20,
+
+    alive: true,
+    activated: false,
+
+    timer: 0,
+    vx: 0,
+    attacking: false,
+    attackCooldown: 100
+};
+
+
+function drawMoleBoss() {
+    if (!deepArea || !moleBoss.alive) return;
+
+    const x = moleBoss.x - camera;
+    const y = moleBoss.y;
+
+    if (x < -100 || x > W + 100) return;
+
+    // Sombra
+    rect(x + 8, y + 43, 43, 5, "#0a1017");
+
+    // Terra levantando antes da toupeira aparecer
+if (!moleBoss.activated) {
+    rect(x + 5, y + 39, 48, 8, "#806044");
+    rect(x + 12, y + 35, 35, 5, "#a17a55");
+}
+
+    // Corpo
+    rect(x + 8, y + 17, 42, 25, "#694333");
+    rect(x + 13, y + 10, 34, 25, "#966044");
+
+    // Cabeça
+    rect(x + 18, y + 4, 27, 22, "#a87550");
+
+    // Focinho
+    rect(x + 35, y + 19, 15, 11, "#d49b78");
+    rect(x + 44, y + 23, 5, 4, "#49312d");
+
+    // Olhos
+    rect(x + 22, y + 13, 4, 5, "#f5dfad");
+    rect(x + 36, y + 13, 4, 5, "#f5dfad");
+    rect(x + 23, y + 14, 2, 3, "#211b20");
+    rect(x + 37, y + 14, 2, 3, "#211b20");
+
+    // Orelhas
+    rect(x + 13, y + 3, 10, 10, "#75452f");
+    rect(x + 16, y + 6, 4, 4, "#c58b75");
+
+    // Patas
+    rect(x + 7, y + 35, 13, 10, "#54382d");
+    rect(x + 38, y + 35, 15, 10, "#54382d");
+
+    // Garras
+    rect(x + 4, y + 42, 6, 3, "#d1c4a1");
+    rect(x + 44, y + 42, 7, 3, "#d1c4a1");
+
+    // Barra de vida
+    if (moleBoss.activated) {
+        rect(135, 18, 210, 12, "#24232b");
+        rect(138, 21, 204, 6, "#743b3b");
+
+        rect(
+            138,
+            21,
+            204 * Math.max(0, moleBoss.hp) / moleBoss.maxHp,
+            6,
+            "#d75c50"
+        );
+
+        drawText("TOUPEIRA ANCIÃ", 185, 14, "#f3d5a1");
+    }
+}
+
+
+function updateMoleBoss() {
+    if (!deepArea || !moleBoss.alive) return;
+
+    const distance = Math.abs(player.x - moleBoss.x);
+
+    // O chefe desperta quando a cebola se aproxima
+    if (!moleBoss.activated && distance < 180) {
+        moleBoss.activated = true;
+
+        messageUI.textContent =
+            "CUIDADO! A TERRA ESTA TREMENDO...";
+    }
+
+    if (!moleBoss.activated) return;
+
+    moleBoss.timer++;
+
+    const direction = Math.sign(player.x - moleBoss.x);
+
+    // Movimento normal
+    if (!moleBoss.attacking) {
+        moleBoss.vx = direction * 0.5;
+    }
+
+    // Preparação para a investida
+    if (moleBoss.attackCooldown > 0) {
+        moleBoss.attackCooldown--;
+    }
+
+    if (moleBoss.attackCooldown === 0 && !moleBoss.attacking) {
+        moleBoss.attacking = true;
+        moleBoss.vx = direction * 3;
+
+        messageUI.textContent =
+            "CUIDADO! A TOUPEIRA VAI INVESTIR!";
+    }
+
+    if (moleBoss.attacking) {
+        moleBoss.x += moleBoss.vx;
+
+        if (
+            Math.abs(player.x - moleBoss.x) < 35 &&
+            Math.abs(player.y - moleBoss.y) < 55 &&
+            invuln === 0
+        ) {
+            player.hp--;
+            invuln = 65;
+            player.vy = -4;
+            updateHUD();
+        }
+
+        // Termina a investida
+        if (Math.abs(moleBoss.x - player.x) > 170) {
+            moleBoss.attacking = false;
+            moleBoss.vx = 0;
+            moleBoss.attackCooldown = 120;
+        }
+    } else {
+        moleBoss.x += moleBoss.vx;
+    }
+
+    // Limites da arena
+    moleBoss.x = Math.max(
+        2110,
+        Math.min(2530, moleBoss.x)
+    );
+}
+
 
 
 // Renderização
@@ -994,6 +1294,7 @@ function draw() {
     drawCarrotWaves();
 
     drawEnemies();
+    drawMoleBoss();
     drawShots();
 
     drawPlayer();
@@ -1093,6 +1394,8 @@ function update() {
     frame++;
 
     updateCarrotWaves();
+
+    updateMoleBoss();
 
     const p = player;
 
