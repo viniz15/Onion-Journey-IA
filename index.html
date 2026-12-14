@@ -1,0 +1,65 @@
+
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Onion's Journey</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+    <main class="game-container">
+        <header>
+            <h1>ONION'S JOURNEY</h1>
+            <p>Área 01 — Cavernas de Raízes</p>
+        </header>
+
+        <div class="game-screen">
+            <canvas id="gameCanvas" width="480" height="270"></canvas>
+
+            <div class="hud">
+                <div>
+                    <span>ONION</span>
+                    <div id="health">♥ ♥ ♥</div>
+                </div>
+
+                <div class="score">
+                    <span>SUBTERRÂNEO</span>
+                    <div id="score">BATATAS: 0</div>
+                </div>
+            </div>
+
+            <div id="hint">
+                ENCONTRE SEU CAMINHO ATÉ A VILA
+            </div>
+        </div>
+
+        <div class="controls">
+            <button data-key="a">◀ ESQ.</button>
+            <button data-key="d">DIR. ▶</button>
+            <button data-key="z">Z — PULAR</button>
+            <button data-key="j">⚔ ATACAR</button>
+            <button data-key="shift">» CORRER</button>
+            <button data-key="k">✦ PODER</button>
+        </div>
+
+        <div class="actions">
+            <button id="pause">Ⅱ PAUSAR</button>
+            <button id="restart">↻ REINICIAR</button>
+        </div>
+
+        <p id="message">
+            Derrote as batatas podres e explore as cavernas!
+        </p>
+
+        <div id="dialogue" class="dialogue hidden">
+            <div class="dialogue-name">DONA BATI</div>
+                <p id="dialogue-text"></p>
+            <span>APERTE E PARA CONTINUAR</span>
+        </div>
+    </main>
+
+    <script src="game.js"></script>
+</body>
+</html>
