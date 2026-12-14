@@ -60,18 +60,19 @@ const solids = [
 ];
 
 function reset() {
+
     player = {
-    x: 35,
-    y: 190,
-    vx: 0,
-    vy: 0,
-    w: 16,
-    h: 23,
-    face: 1,
-    hp: 3,
-    ground: false,
-    jumping: false
-};
+        x: 35,
+        y: 190,
+        vx: 0,
+        vy: 0,
+        w: 16,
+        h: 23,
+        face: 1,
+        hp: 3,
+        ground: false,
+        jumping: false
+    };
 
     enemies = [
         { x: 160, y: 218, vx: 0, hp: 2, alive: true, phase: 0 },
@@ -87,17 +88,38 @@ function reset() {
     paused = false;
     ended = false;
 
+    // RESETAR A HISTÓRIA E O MAPA
+    deepArea = false;
+    swordObtained = false;
+    collapseActive = false;
+    collapseTimer = 0;
+    screenShake = 0;
+
+    frozenPillar.activated = false;
+
+    dialogueIndex = -1;
+
+    if (dialogueBox) {
+        dialogueBox.classList.add("hidden");
+    }
+
+    restPost.used = false;
+
     frame = 0;
     attack = 0;
     attackCd = 0;
     abilityCd = 0;
     invuln = 0;
 
-    messageUI.textContent = "Derrote as batatas podres e explore as cavernas!";
+    messageUI.textContent =
+        "Derrote as batatas podres e explore as cavernas!";
 
     updateHUD();
+
     pauseButton.textContent = "Ⅱ PAUSAR";
 }
+
+    
 
 function updateHUD() {
     healthUI.textContent = Array.from(
