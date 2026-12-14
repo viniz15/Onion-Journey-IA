@@ -12,6 +12,10 @@ const restPost = {
     used: false
 };
 
+let swordSlash = 0;
+let carrotWaves = [];
+let swordPowerCooldown = 0; 
+
 ctx.imageSmoothingEnabled = false;
 
 const W = 480;
@@ -80,6 +84,10 @@ function reset() {
         { x: 405, y: 194, vx: 0, hp: 2, alive: true, phase: 1 }
     ];
 
+    swordSlash = 0;
+    carrotWaves = [];
+    swordPowerCooldown = 0;
+
     shots = [];
     particles = [];
 
@@ -145,6 +153,134 @@ function drawText(text, x, y, color = "#e8d9a9") {
     ctx.fillText(text, x, y);
 }
 
+// ESPADA
+
+function swordAttack() {
+    if (!swordObtained || attackCd > 0) return;
+
+    attack = 12;
+    attackCd = 22;
+    swordSlash = 12;
+
+    // Área de ataque na direção que a cebola está olhando
+    const hitbox = {
+        x: player.face === 1
+            ? player.x + player.w
+            : player.x - 30,
+        y: player.y + 3,
+        w: 30,
+        h: 23
+    };
+
+    enemies.forEach(enemy => {
+        if (!enemy.alive) return;
+
+        const hit =
+            hitbox.x < enemy.x + 25 &&
+            hitbox.x + hitbox.w > enemy.x &&
+            hitbox.y < enemy.y + 25 &&
+            hitbox.y + hitbox.h > enemy.y;
+
+        if (hit) {
+            enemy.hp -= 2;
+
+            if (enemy.hp <= 0) {
+                enemy.alive = false;
+                score += 10;
+            }
+
+            particlesAt(
+                enemy.x + 10,
+                enemy.y + 10,
+                "#ffb84d"
+            );
+        }
+
+        updateHUD();
+
+        messageUI.textContent = "Golpe da Espada Cenoura!";
+    }
+    
+);
+}
+
+
+function useSwordPower() {
+    if (!swordObtained || swordPowerCooldown > 0) return;
+
+    swordPowerCooldown = 100;
+
+    // Animação do golpe
+    swordSlash = 15;
+
+    // Criar onda de energia
+    carrotWaves.push({
+        x: player.face === 1
+            ? player.x + player.w
+            : player.x - 24,
+
+        y: player.y + 7,
+        vx: player.face * 5,
+        w: 24,
+        h: 17,
+        life: 100,
+        hitEnemies: []
+    });
+
+    messageUI.textContent = "PODER DA ESPADA CENOURA!";
+}
+
+
+function updateCarrotWaves() {
+    carrotWaves.forEach(wave => {
+        wave.x += wave.vx;
+        wave.life--;
+
+        enemies.forEach((enemy, index) => {
+            if (!enemy.alive) return;
+
+            if (wave.hitEnemies.includes(index)) return;
+
+            const hit =
+                wave.x < enemy.x + 25 &&
+                wave.x + wave.w > enemy.x &&
+                wave.y < enemy.y + 25 &&
+                wave.y + wave.h > enemy.y;
+
+            if (hit) {
+                enemy.hp -= 2;
+                wave.hitEnemies.push(index);
+
+                particlesAt(
+                    enemy.x + 10,
+                    enemy.y + 10,
+                    "#ff9b32"
+                );
+
+                if (enemy.hp <= 0) {
+                    enemy.alive = false;
+                    score += 10;
+                }
+            }
+        });
+    });
+
+    carrotWaves = carrotWaves.filter(wave =>
+        wave.life > 0 &&
+        wave.x > camera - 50 &&
+        wave.x < camera + W + 50
+    );
+
+    if (swordPowerCooldown > 0) {
+        swordPowerCooldown--;
+    }
+
+    if (swordSlash > 0) {
+        swordSlash--;
+    }
+}
+
+
 // Cenário
 function drawBackground() {
     if (deepArea) {
@@ -187,6 +323,70 @@ function drawBackground() {
         rect(x - 3, 226, 4, 3, "#82945a");
     }
 }
+
+function drawCarrotSword() {
+    if (!swordObtained) return;
+
+    const x = player.x - camera;
+    const y = player.y;
+
+    // Posição da espada
+    const direction = player.face;
+
+    const sx = direction === 1
+        ? x + 13
+        : x - 9;
+
+    const sy = y + 10;
+
+    // Cabo
+    rect(sx, sy + 7, 4, 8, "#80502f");
+
+    // Guarda
+    rect(sx - 3, sy + 5, 10, 3, "#e5c16c");
+
+    // Lâmina laranja
+    rect(sx, sy - 8, 4, 14, "#e78b32");
+    rect(sx + 1, sy - 12, 2, 5, "#ffc56b");
+
+    // Brilho da lâmina
+    rect(sx + 1, sy - 7, 1, 10, "#ffe1a0");
+
+    // Ataque: arco de energia
+    if (swordSlash > 0) {
+        const slashX = direction === 1
+            ? x + 19
+            : x - 22;
+
+        rect(slashX, y + 3, 4, 19, "#fff0a0");
+        rect(slashX + direction * 4, y + 7, 3, 12, "#ffb34f");
+    }
+}
+
+function drawCarrotWaves() {
+    carrotWaves.forEach(wave => {
+        const x = wave.x - camera;
+        const y = wave.y;
+
+        // Aura
+        rect(x - 3, y + 3, wave.w + 6, 11, "#b94d22");
+
+        // Energia principal
+        rect(x, y + 2, wave.w, 11, "#f28b27");
+
+        // Ponta da onda
+        if (wave.vx > 0) {
+            rect(x + wave.w - 2, y, 7, 15, "#ffc35a");
+        } else {
+            rect(x - 5, y, 7, 15, "#ffc35a");
+        }
+
+        // Brilho
+        rect(x + 5, y + 4, wave.w - 10, 3, "#fff0a0");
+        rect(x + 9, y, 4, 3, "#fff0a0");
+    });
+}
+
 
 // Plataformas
 function drawPlatforms() {
@@ -791,9 +991,14 @@ function draw() {
         drawFrozenPillar();
     }
 
+    drawCarrotWaves();
+
     drawEnemies();
     drawShots();
+
     drawPlayer();
+    drawCarrotSword();
+
     drawParticles();
 
     // Efeito do desabamento
@@ -881,10 +1086,13 @@ function update() {
 
     if (collapseActive) {
     updateCollapse();
+    updateCarrotWaves();
     return;
 }
 
     frame++;
+
+    updateCarrotWaves();
 
     const p = player;
 
@@ -1046,20 +1254,43 @@ function update() {
 }
 
 // Entrada de teclado
+
+
 function setKey(k, value) {
+    const wasPressed = keys[k];
+
     keys[k] = value;
 
-    if (value && k === "j") {
-        attackNow();
-    }
+    // Só executar uma vez por pressionamento
+    if (value && !wasPressed && !paused && !ended) {
 
-    if (value && k === "k") {
-        power();
+        if (k === "j") {
+            if (swordObtained) {
+                swordAttack();
+            } else {
+                attackNow();
+            }
+        }
+
+        if (k === "k") {
+            if (swordObtained) {
+                useSwordPower();
+            } else {
+                power();
+            }
+        }
     }
 }
 
+
+
+
 window.addEventListener("keydown", e => {
     const k = e.key.toLowerCase();
+
+    if (["arrowup", "arrowdown", "arrowleft", "arrowright", " "].includes(k)) {
+        e.preventDefault();
+    }
 
     if (k === "e" && !e.repeat) {
         if (!paused && !ended && !collapseActive) {
@@ -1071,6 +1302,11 @@ window.addEventListener("keydown", e => {
         setKey(k, true);
     }
 });
+
+window.addEventListener("keyup", e => {
+    setKey(e.key.toLowerCase(), false);
+});
+
 
 window.addEventListener("keyup", e => {
     setKey(e.key.toLowerCase(), false);
